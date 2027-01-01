@@ -1,0 +1,36 @@
+name: Daily update
+on:
+  schedule:
+    - cron: "17 7 * * *"   # every day, 07:17 UTC
+  workflow_dispatch:       # adds a "Run workflow" button
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: daily-update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch new figures
+        run: python3 update.py
+      - name: Save the new page
+        run: |
+          if ! git diff --quiet -- index.html; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Update data" index.html
+            git push
+          fi
+      - name: Prepare the website
+        run: mkdir site && cp index.html site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
